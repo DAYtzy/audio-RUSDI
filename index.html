@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Audio Joiner</title>
+</head>
+<body style="background:#111;color:white;text-align:center;font-family:sans-serif">
+
+<h2>🎧 Sambung 2 Audio Jadi 1</h2>
+
+<input type="file" id="file1" accept="audio/*"><br><br>
+<input type="file" id="file2" accept="audio/*"><br><br>
+
+<button onclick="gabung()">Gabung Audio</button>
+
+<br><br>
+<audio id="player" controls></audio><br>
+<a id="download" download="hasil.wav">Download hasil</a>
+
+<script>
+async function gabung(){
+  const f1 = document.getElementById("file1").files[0]
+  const f2 = document.getElementById("file2").files[0]
+
+  if(!f1 || !f2){ alert("Pilih 2 audio dulu"); return }
+
+  const ctx = new AudioContext()
+
+  const b1 = await ctx.decodeAudioData(await f1.arrayBuffer())
+  const b2 = await ctx.decodeAudioData(await f2.arrayBuffer())
+
+  const total = b1.length + b2.length
+  const output = ctx.createBuffer(1, total, ctx.sampleRate)
+
+  output.getChannelData(0).set(b1.getChannelData(0), 0)
+  output.getChannelData(0).set(b2.getChannelData(0), b1.length)
+
+  const wav = bufferToWav(output)
+  const blob = new Blob([wav], {type:"audio/wav"})
+  const url = URL.createObjectURL(blob)
+
+  player.src = url
+  download.href = url
+}
+
+function bufferToWav(buffer){
+  const length = buffer.length * 2 + 44
+  const array = new ArrayBuffer(length)
+  const view = new DataView(array)
+
+  let pos = 0
+  const write = s => { for(let i=0;i<s.length;i++) view.setUint8(pos++, s.charCodeAt(i)) }
+
+  write("RIFF")
+  view.setUint32(pos, length-8, true); pos+=4
+  write("WAVEfmt ")
+  view.setUint32(pos,16,true); pos+=4
+  view.setUint16(pos,1,true); pos+=2
+  view.setUint16(pos,1,true); pos+=2
+  view.setUint32(pos,44100,true); pos+=4
+  view.setUint32(pos,88200,true); pos+=4
+  view.setUint16(pos,2,true); pos+=2
+  view.setUint16(pos,16,true); pos+=2
+  write("data")
+  view.setUint32(pos, buffer.length*2,true); pos+=4
+
+  const data = buffer.getChannelData(0)
+  for(let i=0;i<data.length;i++){
+    view.setInt16(pos, data[i]*32767, true)
+    pos+=2
+  }
+  return array
+}
+</script>
+
+</body>
+</html>
